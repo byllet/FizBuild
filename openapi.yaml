@@ -1,0 +1,164 @@
+openapi: 3.0.3
+info:
+  title: ФизBuild API Gateway
+  version: 0.1.0
+servers:
+  - url: /
+    description: Gateway port configured in config.yaml
+paths:
+  /submissions:
+    post:
+      operationId: submitWork
+      summary: Submit work for analysis
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubmissionUpload'
+      responses:
+        '201':
+          description: The file was stored and analyzed. The success field is the result of this attempt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitWorkResponse'
+        '400':
+          description: Invalid multipart request or filename.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example: {detail: invalid filename}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '502':
+          $ref: '#/components/responses/InvalidUpstreamResponse'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+  /assignments/{assignment_id}/reports:
+    get:
+      operationId: getAssignmentReport
+      summary: Get the assignment report
+      parameters:
+        - name: assignment_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: One result per student. A student passes if any attempt passed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentReport'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '502':
+          $ref: '#/components/responses/InvalidUpstreamResponse'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+  /assignments/{assignment_id}/submissions:
+    get:
+      operationId: getSubmissions
+      summary: Get the submission history
+      parameters:
+        - name: assignment_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: All checked submissions in order of submission time, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Submission'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '502':
+          $ref: '#/components/responses/InvalidUpstreamResponse'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+components:
+  schemas:
+    SubmissionUpload:
+      type: object
+      required: [assignment_id, student_id, file]
+      properties:
+        assignment_id:
+          type: integer
+          minimum: 0
+        student_id:
+          type: integer
+          minimum: 0
+        file:
+          type: string
+          format: binary
+    SubmitWorkResponse:
+      type: object
+      required: [file_id, success]
+      properties:
+        file_id:
+          type: integer
+        success:
+          type: boolean
+    AssignmentReport:
+      type: array
+      items:
+        $ref: '#/components/schemas/StudentReport'
+    StudentReport:
+      type: object
+      required: [student_id, success]
+      properties:
+        student_id:
+          type: integer
+        success:
+          type: boolean
+    Submission:
+      type: object
+      required: [student_id, file_id, submitted_at, success]
+      properties:
+        student_id:
+          type: integer
+        file_id:
+          type: integer
+        submitted_at:
+          type: string
+          format: date-time
+        success:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+  responses:
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example: {detail: assignment_id must be >= 0}
+    InvalidUpstreamResponse:
+      description: A service returned an unexpected response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example: {detail: invalid fas response}
+    UpstreamUnavailable:
+      description: A service failed or timed out.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example: {detail: fas unavailable}
