@@ -1,0 +1,8 @@
+gateway:
+  port: 8000
+
+fss:
+  port: 8001
+
+fas:
+  port: 8002
